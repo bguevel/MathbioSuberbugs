@@ -87,9 +87,12 @@ def evolve(c1, c2, n, a, b, final_time, dt, dx,
     Nutrient uptake is (g1*c1 + g2*c2); nutrient recycling is proportional to
     antibiotic-induced lysis. Bacterial diffusivity can be effectively zero.
     """
+    # dt=0.06, dx=0.18
+    # we are making the q matricies to hold the next time step for the respective variables where q1 corresponds to c1
     q1, q2, qn, qa, qb = (np.empty_like(c1), np.empty_like(c2),
                           np.empty_like(n), np.empty_like(a), np.empty_like(b))
     nx, ny = c1.shape
+    #we are finding the size of the discrete c1 grid
     steps = round(final_time/dt)
     nt = steps // record_every + 2
     hist = np.zeros((nt, 4)) # time, total c1, total c2, total antibiotic
@@ -109,6 +112,7 @@ def evolve(c1, c2, n, a, b, final_time, dt, dx,
         if step == steps:
             break
         for i in range(nx):
+            # here we are looking at the adjcent cells to the current cell being analyzed
             im = i-1 if i>0 else 0
             ip = i+1 if i<nx-1 else nx-1
             for j in range(ny):
