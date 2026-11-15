@@ -99,10 +99,11 @@ def evolve(c1, c2, n, a, b, final_time, dt, dx,
     h = 0
     dx2 = dx*dx
     for step in range(steps+1):
-        if step % record_every == 0 or step == steps:
+        if step % record_every == 0 or step == steps: # this line really saves memory/runtime else it isn't really needed but expect things to run much slower if removed
             s1 = 0.; s2 = 0.; sa = 0.
             for i in range(nx):
                 for j in range(ny):
+                    # here we are collecting the sum of c1 c2 and A in the discrete system
                     s1 += c1[i,j]; s2 += c2[i,j]; sa += a[i,j]
             hist[h,0] = step*dt
             hist[h,1] = s1
@@ -113,28 +114,31 @@ def evolve(c1, c2, n, a, b, final_time, dt, dx,
             break
         for i in range(nx):
             # here we are looking at the adjcent cells to the current cell being analyzed
-            im = i-1 if i>0 else 0
-            ip = i+1 if i<nx-1 else nx-1
+            im = i-1 if i>0 else 0 #verticle adjacency
+            ip = i+1 if i<nx-1 else nx-1 # verticle adjcency
+            # Reuse edge indices for missing neighbors to enforce no-flux boundaries, for both vertical and horizontal
             for j in range(ny):
-                jm = j-1 if j>0 else 0
-                jp = j+1 if j<ny-1 else ny-1
+                jm = j-1 if j>0 else 0 # Horizontal adjcency
+                jp = j+1 if j<ny-1 else ny-1 # Horizontal adjcency
                 x1, x2 = c1[i,j], c2[i,j]
                 x = x1+x2
-                g1 = n[i,j]/(1.+n[i,j]) * max(0., 1.-x/cm)
-                g2 = cost*g1 if extended else 0.
-                ell1 = gamma*g1 if a[i,j]>=Ath else 0.
-                ell2 = gamma*g2 if (extended and a[i,j]>=Ath2) else 0.
-                conv = rho*x1*x2 if extended else 0.
-                l1 = (c1[im,j]+c1[ip,j]+c1[i,jm]+c1[i,jp]-4*x1)/dx2
-                l2 = (c2[im,j]+c2[ip,j]+c2[i,jm]+c2[i,jp]-4*x2)/dx2
-                ln = (n[im,j]+n[ip,j]+n[i,jm]+n[i,jp]-4*n[i,j])/dx2
-                la = (a[im,j]+a[ip,j]+a[i,jm]+a[i,jp]-4*a[i,j])/dx2
+                g1 = n[i,j]/(1.+n[i,j]) * max(0., 1.-x/cm) #lysis function g1
+                g2 = cost*g1 if extended else 0. #lysis function g2
+                ell1 = gamma*g1 if a[i,j]>=Ath else 0. #lysis function 1
+                ell2 = gamma*g2 if (extended and a[i,j]>=Ath2) else 0. #lysis function 2
+                conv = rho*x1*x2 if extended else 0. # conv=pc1c2
+                # here we are using central finite differences in space and forward Euler in time
+                l1 = (c1[im,j]+c1[ip,j]+c1[i,jm]+c1[i,jp]-4*x1)/dx2 # I1= ((sum of four neighboring c1 values)-4(center value))/dx2 (dx2 is dx squared, dx is the length of a descrete square being analyzed)
+                l2 = (c2[im,j]+c2[ip,j]+c2[i,jm]+c2[i,jp]-4*x2)/dx2 # same calculation as above
+                ln = (n[im,j]+n[ip,j]+n[i,jm]+n[i,jp]-4*n[i,j])/dx2 # same as above
+                la = (a[im,j]+a[ip,j]+a[i,jm]+a[i,jp]-4*a[i,j])/dx2 # you get the point
                 lb = (b[im,j]+b[ip,j]+b[i,jm]+b[i,jp]-4*b[i,j])/dx2
-                q1[i,j] = max(0., x1+dt*((g1-ell1)*x1-conv+Dc*l1))
+                q1[i,j] = max(0., x1+dt*((g1-ell1)*x1-conv+Dc*l1)) # here we are updatting the cell in q1 using the equation dynamics 1 step in time
                 q2[i,j] = max(0., x2+dt*((g2-ell2)*x2+conv+Dc*l2))
                 qn[i,j] = max(0., n[i,j]+dt*((xi*ell1-g1)*x1+(xi*ell2-g2)*x2+Dn*ln))
                 qa[i,j] = max(0., a[i,j]+dt*(-kb*b[i,j]*a[i,j]+Da*la))
                 qb[i,j] = max(0., b[i,j]+dt*(ell1*x1+ell2*x2-db*b[i,j]+Db*lb))
+        # here we are just setting c1 to the next step in time and q1 to c1 so that we can save space on initializing arrays for the loop
         c1, q1 = q1, c1
         c2, q2 = q2, c2
         n, qn = qn, n
